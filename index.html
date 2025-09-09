@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>裕史をさがせ！ — 完全版（ノーマル＋タイムアタック＋自動スケール）</title>
+<style>
+  :root{
+    /* ノーマル（初期） */
+    --n-cols: 16;
+    --n-gap: 6px;
+    --n-font: 36px;
+    --n-cell-h: 44px;
+
+    /* タイムアタック（初期） */
+    --ta-cols: 2;
+    --ta-gap: 6px;
+    --ta-font: 36px;
+    --ta-cell-h: 56px;
+
+    --radius: 12px;
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b0f1a;color:#e5e7eb;font-family:system-ui,Segoe UI,Roboto,"Noto Sans JP",Meiryo,sans-serif}
+  .wrap{max-width:980px;margin:24px auto;padding:16px}
+  h1{margin:0 0 8px;font-size:24px}
+  h2{margin:8px 0 6px;font-size:18px;color:#cbd5e1}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+  .pill{font-size:12px;padding:6px 10px;border-radius:999px;background:#0f172a;border:1px solid rgba(255,255,255,.2);color:#94a3b8}
+  button{appearance:none;border:1px solid rgba(255,255,255,.2);background:#0f172a;color:#e5e7eb;padding:10px 14px;border-radius:12px;cursor:pointer}
+  button.primary{background:#22c55e;color:#06140a;border:none}
+  select{background:#0f172a;color:#e5e7eb;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:8px}
+  .card{background:#101827;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px;margin:12px 0}
+  .hidden{display:none !important}
+  .end{margin-top:14px;font-weight:700}
+  .hint{font-size:12px;opacity:.75}
+  .menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+  .menu-btn{font-size:18px;padding:16px;border-radius:14px}
+
+  /* ノーマル盤面 */
+  #n-board{display:grid;grid-template-columns:repeat(var(--n-cols),1fr);gap:var(--n-gap);margin-top:12px}
+  .n-cell{
+    display:flex;align-items:center;justify-content:center;
+    background:#0f172a;border:1px solid rgba(255,255,255,.08);border-radius:var(--radius);
+    height:var(--n-cell-h);font-size:var(--n-font);
+    user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer;position:relative;
+
+    /* 2文字落ち防止 */
+    white-space:nowrap;word-break:keep-all;overflow:hidden;text-overflow:clip;
+    line-height:1;letter-spacing:-0.02em;
+  }
+  .n-cell.jitter{top: calc((var(--jry))*1px); left: calc((var(--jrx))*1px);}
+
+  /* タイムアタック盤面 */
+  #ta-board{display:grid;grid-template-columns:repeat(var(--ta-cols),1fr);gap:var(--ta-gap);margin-top:12px}
+  .ta-cell{
+    display:flex;align-items:center;justify-content:center;
+    background:#101827;border:1px solid rgba(255,255,255,.1);border-radius:var(--radius);
+    height:var(--ta-cell-h);font-size:var(--ta-font);
+    user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer;position:relative;
+
+    /* 2文字落ち防止 */
+    white-space:nowrap;word-break:keep-all;overflow:hidden;text-overflow:clip;
+    line-height:1;letter-spacing:-0.02em;
+  }
+  .ta-cell.jitter{top: calc((var(--jry))*1px); left: calc((var(--jrx))*1px);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- タイトル画面 -->
+  <section id="screenMenu">
+    <h1>裕史をさがせ！</h1>
+    <div class="pill">モードを選んでください</div>
+    <div class="menu-grid">
+      <button class="menu-btn primary" id="goNormal">ノーマルモード</button>
+      <button class="menu-btn" id="goTimeAttack">タイムアタック</button>
+    </div>
+    <div class="card">
+      <h2>説明</h2>
+      <p class="hint">ノーマル：30秒でスコアを競う。正解+1 / ミス-1。1種類しばり（激ムズ）や難易度調整、出現率表示あり。<br>
+      タイムアタック：各ステージ15秒。2個→4→8→…と倍々。正解で次ステージ、ミス/時間切れで終了。ダミー文字を選択可能。</p>
+    </div>
+  </section>
+
+  <!-- ノーマルモード -->
+  <section id="screenNormal" class="hidden">
+    <div class="row">
+      <button id="backFromNormal">← タイトルへ</button>
+    </div>
+    <h1>ノーマルモード</h1>
+    <div class="row">
+      <span class="pill" id="n-modeLabel">モード: 1種類しばり（激ムズ）</span>
+      <span class="pill" id="n-score">スコア: 0</span>
+      <span class="pill" id="n-timer">残り: 30 秒</span>
+      <span class="pill" id="n-best">BEST: -</span>
+    </div>
+    <div class="row">
+      <button class="primary" id="n-start">スタート / リセット</button>
+      <button id="n-toggleMode">モード切替</button>
+      <button id="n-harder">難しく（マス増）</button>
+      <button id="n-easier">易しく（マス減）</button>
+      <button id="n-smaller">文字を小さく</button>
+      <button id="n-bigger">文字を大きく</button>
+    </div>
+    <div class="row">
+      <span class="pill">出現率: <span id="n-rate">1/300</span></span>
+      <span class="pill">マス数: <span id="n-cells">384</span></span>
+    </div>
+    <div id="n-board" class="card"></div>
+    <div id="n-result" class="end"></div>
+  </section>
+
+  <!-- タイムアタック -->
+  <section id="screenTA" class="hidden">
+    <div class="row">
+      <button id="backFromTA">← タイトルへ</button>
+    </div>
+    <h1>タイムアタック</h1>
+    <div class="row">
+      <span class="pill" id="ta-stage">STAGE: 1（2個）</span>
+      <span class="pill" id="ta-timer">残り: 15 秒</span>
+      <span class="pill" id="ta-best">BEST: -</span>
+    </div>
+    <div class="row">
+      <button class="primary" id="ta-start">スタート / リスタート</button>
+      <button id="ta-smaller">文字を小さく</button>
+      <button id="ta-bigger">文字を大きく</button>
+      <label class="pill" style="display:flex;gap:8px;align-items:center;">
+        ダミー:
+        <select id="ta-dummy">
+          <option value="祐史" selected>祐史（左だけ違う）</option>
+          <option value="佑史">佑史（左だけ違う）</option>
+          <option value="裕司">裕司（右だけ違う）</option>
+          <option value="裕志">裕志（右だけ違う）</option>
+          <option value="裕士">裕士（右だけ違う）</option>
+          <option value="裕中">裕中（右大違い）</option>
+        </select>
+      </label>
+    </div>
+    <div class="hint">※盤面に「裕史」は1つだけ。正解で次ステージ（要素数が倍増）。ミス/時間切れで終了。</div>
+    <div id="ta-board" class="card"></div>
+    <div id="ta-result" class="end"></div>
+  </section>
+
+</div>
+
+<script>
+/* ================= 共通 ================= */
+const TARGET = "裕史";
+const SIMILAR_LEFT  = ["祐","佑"];
+const SIMILAR_RIGHT = ["司","志","士","中","央","旨"];
+
+const scrMenu = document.getElementById("screenMenu");
+const scrN = document.getElementById("screenNormal");
+const scrTA = document.getElementById("screenTA");
+
+function showScreen(which){
+  n_stopTimer(); ta_stopTimer();
+  [scrMenu, scrN, scrTA].forEach(s=>s.classList.add("hidden"));
+  which.classList.remove("hidden");
+  // 可視化後に1フレーム遅らせてオートスケール
+  requestAnimationFrame(()=>{
+    if (which===scrN){ n_autoscale(); }
+    if (which===scrTA){ ta_autoscale(ta_computeCols(ta_items(ta_stage))); }
+  });
+}
+document.getElementById("goNormal").onclick = ()=> showScreen(scrN);
+document.getElementById("goTimeAttack").onclick = ()=> showScreen(scrTA);
+document.getElementById("backFromNormal").onclick = ()=> showScreen(scrMenu);
+document.getElementById("backFromTA").onclick = ()=> showScreen(scrMenu);
+
+window.addEventListener("resize", ()=>{
+  if (!scrN.classList.contains("hidden")) n_autoscale();
+  if (!scrTA.classList.contains("hidden")) ta_autoscale(ta_computeCols(ta_items(ta_stage)));
+});
+
+/* ================= ノーマル ================= */
+const nBoard = document.getElementById("n-board");
+const nScoreEl = document.getElementById("n-score");
+const nTimerEl = document.getElementById("n-timer");
+const nModeLabel = document.getElementById("n-modeLabel");
+const nRate = document.getElementById("n-rate");
+const nCells = document.getElementById("n-cells");
+const nBestEl = document.getElementById("n-best");
+const nResult = document.getElementById("n-result");
+
+let n_cols = 16, n_rows = 24, n_gap = 6;
+let n_oneKind = true;
+let n_targetCount = 1;
+let n_jitter = true;
+let n_score = 0, n_time = 30, n_timer = null, n_playing = false;
+let n_scale = 1.0; // 文字サイズスケール（手動調整用）
+
+// 2文字が必ず1行に収まるよう、セル幅からフォントを逆算
+function n_autoscale(){
+  const cols = n_cols;
+  const w = nBoard.clientWidth || nBoard.getBoundingClientRect().width || 980;
+  const cellW = (w - (cols - 1) * n_gap) / cols;
+  const CHAR_COUNT = 2;
+  const PAD_RATIO  = 0.90; // 余白（左右5%ずつ）
+  const font = Math.max(14, Math.min(56, Math.floor((cellW * PAD_RATIO / CHAR_COUNT) * n_scale)));
+  const h    = Math.max(34, Math.floor(font * 1.25));
+  document.documentElement.style.setProperty("--n-font", font + "px");
+  document.documentElement.style.setProperty("--n-cell-h", h + "px");
+}
+
+function n_applyCSS(){
+  document.documentElement.style.setProperty("--n-cols", n_cols);
+  document.documentElement.style.setProperty("--n-gap",  n_gap+"px");
+  nCells.textContent = String(n_cols*n_rows);
+  const rate = Math.max(1, Math.round((n_cols*n_rows)/Math.max(1,n_targetCount)));
+  nRate.textContent = "1/"+rate;
+  nModeLabel.textContent = "モード: " + (n_oneKind ? "1種類しばり（激ムズ）" : "混在型（中〜高難度）");
+  n_autoscale();
+}
+
+function n_buildBoard(){
+  n_autoscale();
+  nBoard.innerHTML = "";
+  const total = n_cols*n_rows;
+
+  const targetPos = new Set();
+  while (targetPos.size < n_targetCount){
+    targetPos.add(Math.floor(Math.random()*total));
+  }
+
+  let oneDummy = null;
+  if (n_oneKind){
+    if (Math.random()<0.5){
+      const l = SIMILAR_LEFT[Math.floor(Math.random()*SIMILAR_LEFT.length)];
+      oneDummy = l + "史";
+    } else {
+      const r = SIMILAR_RIGHT[Math.floor(Math.random()*SIMILAR_RIGHT.length)];
+      oneDummy = "裕" + r;
+    }
+  }
+
+  for (let i=0;i<total;i++){
+    const cell = document.createElement("div");
+    cell.className = "n-cell";
+    if (n_jitter){
+      const rx = (Math.random()*2-1)*2, ry = (Math.random()*2-1)*2;
+      cell.classList.add("jitter");
+      cell.style.setProperty("--jrx", rx.toFixed(2));
+      cell.style.setProperty("--jry", ry.toFixed(2));
+    }
+
+    if (targetPos.has(i)){
+      cell.textContent = TARGET;
+      cell.dataset.target = "1";
+    } else {
+      if (n_oneKind){
+        cell.textContent = oneDummy;
+      } else {
+        if (Math.random()<0.5){
+          const l = SIMILAR_LEFT[Math.floor(Math.random()*SIMILAR_LEFT.length)];
+          cell.textContent = l + "史";
+        } else {
+          const r = SIMILAR_RIGHT[Math.floor(Math.random()*SIMILAR_RIGHT.length)];
+          cell.textContent = "裕" + r;
+        }
+      }
+      cell.dataset.target = "0";
+    }
+
+    cell.onclick = ()=> n_onClick(cell);
+    nBoard.appendChild(cell);
+  }
+}
+
+function n_onClick(cell){
+  if (!n_playing) return;
+  if (cell.dataset.target==="1") n_score++; else n_score--;
+  nScoreEl.textContent = "スコア: "+n_score;
+  const nodes = [...nBoard.children];
+  for (let k=0;k<6;k++){
+    const a=Math.floor(Math.random()*nodes.length), b=Math.floor(Math.random()*nodes.length);
+    if (a!==b) nBoard.insertBefore(nodes[b], nodes[a]);
+  }
+}
+
+function n_stopTimer(){ if (n_timer){ clearInterval(n_timer); n_timer=null; } }
+
+function n_start(){
+  n_stopTimer();
+  n_playing = true;
+  n_time = 30; n_score = 0; nResult.textContent = "";
+  nScoreEl.textContent = "スコア: 0";
+  nTimerEl.textContent = "残り: 30 秒";
+  n_applyCSS();
+  n_buildBoard();
+  n_timer = setInterval(()=>{
+    n_time--;
+    nTimerEl.textContent = "残り: "+n_time+" 秒";
+    if (n_time<=0){
+      n_stopTimer();
+      n_playing = false;
+      nResult.textContent = "終了！ スコア: "+n_score;
+      const cur = parseInt(localStorage.getItem("hiroshi_normal_best")||"0",10);
+      if (n_score>cur){
+        localStorage.setItem("hiroshi_normal_best", String(n_score));
+        n_loadBest();
+      }
+    }
+  },1000);
+}
+
+function n_loadBest(){
+  const v = parseInt(localStorage.getItem("hiroshi_normal_best")||"0",10);
+  nBestEl.textContent = "BEST: " + (v>0? v : "-");
+}
+n_loadBest();
+n_applyCSS();
+
+document.getElementById("n-start").onclick = n_start;
+document.getElementById("n-toggleMode").onclick = ()=>{ n_oneKind=!n_oneKind; n_applyCSS(); if (n_playing) n_buildBoard(); };
+document.getElementById("n-harder").onclick = ()=>{
+  n_cols = Math.min(30, n_cols+2);
+  n_rows = Math.min(40, n_rows+2);
+  n_gap  = Math.max(2, n_gap+0);
+  n_applyCSS(); if (n_playing) n_buildBoard();
+};
+document.getElementById("n-easier").onclick = ()=>{
+  n_cols = Math.max(8, n_cols-2);
+  n_rows = Math.max(12, n_rows-2);
+  n_gap  = Math.min(12, n_gap+0);
+  n_applyCSS(); if (n_playing) n_buildBoard();
+};
+document.getElementById("n-smaller").onclick = ()=>{
+  n_scale = Math.max(0.7, +(n_scale-0.05).toFixed(2));
+  n_autoscale();
+};
+document.getElementById("n-bigger").onclick = ()=>{
+  n_scale = Math.min(1.4, +(n_scale+0.05).toFixed(2));
+  n_autoscale();
+};
+
+/* ================= タイムアタック ================= */
+const taBoard = document.getElementById("ta-board");
+const taStageEl = document.getElementById("ta-stage");
+const taTimerEl = document.getElementById("ta-timer");
+const taBestEl = document.getElementById("ta-best");
+const taResult = document.getElementById("ta-result");
+const taDummySel = document.getElementById("ta-dummy");
+
+let ta_gap = 6, ta_timer = null, ta_playing = false;
+let ta_stage = 1, ta_time = 15, ta_dummy = "祐史", ta_jitter = true;
+let ta_scale = 1.0; // 文字サイズスケール（手動調整用）
+
+function ta_items(stage){ return 2 ** stage; }
+function ta_computeCols(n){ return Math.min(30, Math.max(2, Math.ceil(Math.sqrt(n)))); }
+
+// 2文字が必ず1行に収まるよう、セル幅からフォントを逆算
+function ta_autoscale(cols){
+  const w = taBoard.clientWidth || taBoard.getBoundingClientRect().width || 980;
+  const cellW = (w - (cols - 1) * ta_gap) / cols;
+  const CHAR_COUNT = 2;
+  const PAD_RATIO  = 0.90;
+  const font = Math.max(14, Math.min(56, Math.floor((cellW * PAD_RATIO / CHAR_COUNT) * ta_scale)));
+  const h    = Math.max(38, Math.floor(font * 1.35));
+  document.documentElement.style.setProperty("--ta-font", font + "px");
+  document.documentElement.style.setProperty("--ta-cell-h", h + "px");
+}
+
+function ta_applyCSS(n){
+  const cols = ta_computeCols(n);
+  document.documentElement.style.setProperty("--ta-cols", cols);
+  document.documentElement.style.setProperty("--ta-gap", ta_gap+"px");
+  ta_autoscale(cols);
+}
+
+function ta_setHUD(){
+  const n = ta_items(ta_stage);
+  taStageEl.textContent = `STAGE: ${ta_stage}（${n}個）`;
+  taTimerEl.textContent = `残り: ${ta_time} 秒`;
+}
+
+function ta_build(){
+  taBoard.innerHTML = "";
+  const n = ta_items(ta_stage);
+  ta_applyCSS(n);
+  const ans = Math.floor(Math.random()*n);
+
+  for (let i=0;i<n;i++){
+    const cell = document.createElement("div");
+    cell.className = "ta-cell";
+    if (ta_jitter){
+      const rx=(Math.random()*2-1)*2, ry=(Math.random()*2-1)*2;
+      cell.classList.add("jitter");
+      cell.style.setProperty("--jrx", rx.toFixed(2));
+      cell.style.setProperty("--jry", ry.toFixed(2));
+    }
+    if (i===ans){ cell.textContent=TARGET; cell.dataset.target="1"; }
+    else { cell.textContent=ta_dummy; cell.dataset.target="0"; }
+    cell.onclick = ()=> ta_onClick(cell);
+    taBoard.appendChild(cell);
+  }
+}
+
+function ta_onClick(cell){
+  if (!ta_playing) return;
+  if (cell.dataset.target==="1") ta_next();
+  else ta_gameOver("ミス！ ゲーム終了。");
+}
+
+function ta_stopTimer(){ if (ta_timer){ clearInterval(ta_timer); ta_timer=null; } }
+
+function ta_start(){
+  ta_stopTimer();
+  ta_playing = true;
+  ta_stage = 1; ta_time = 15; taResult.textContent = "";
+  ta_setHUD();
+  ta_build();
+  ta_timer = setInterval(()=>{
+    ta_time--;
+    taTimerEl.textContent = `残り: ${ta_time} 秒`;
+    if (ta_time<=0){ ta_stopTimer(); ta_gameOver("時間切れ！"); }
+  },1000);
+}
+
+function ta_next(){
+  ta_stopTimer();
+  ta_saveBest(ta_stage); // クリア済みステージを保存
+  ta_stage++;
+  ta_time = 15;
+  ta_setHUD();
+  ta_build();
+  ta_timer = setInterval(()=>{
+    ta_time--;
+    taTimerEl.textContent = `残り: ${ta_time} 秒`;
+    if (ta_time<=0){ ta_stopTimer(); ta_gameOver("時間切れ！"); }
+  },1000);
+}
+
+function ta_gameOver(msg){
+  ta_playing = false;
+  ta_stopTimer();
+  ta_saveBest(ta_stage-1);
+  const cleared = Math.max(0, ta_stage-1);
+  taResult.textContent = `${msg} 到達STAGE: ${cleared}（${ta_items(cleared)}個）`;
+}
+
+function ta_loadBest(){
+  const v = parseInt(localStorage.getItem("hiroshi_time_attack_best")||"0",10);
+  taBestEl.textContent = "BEST: " + (v>0? v : "-");
+}
+function ta_saveBest(v){
+  const cur = parseInt(localStorage.getItem("hiroshi_time_attack_best")||"0",10);
+  if (v>cur){ localStorage.setItem("hiroshi_time_attack_best", String(v)); ta_loadBest(); }
+}
+ta_loadBest();
+
+document.getElementById("ta-start").onclick = ta_start;
+document.getElementById("ta-smaller").onclick = ()=>{
+  ta_scale = Math.max(0.7, +(ta_scale-0.05).toFixed(2));
+  ta_autoscale(ta_computeCols(ta_items(ta_stage)));
+};
+document.getElementById("ta-bigger").onclick = ()=>{
+  ta_scale = Math.min(1.4, +(ta_scale+0.05).toFixed(2));
+  ta_autoscale(ta_computeCols(ta_items(ta_stage)));
+};
+document.getElementById("ta-dummy").onchange = (e)=>{ ta_dummy = e.target.value; if (ta_playing) ta_build(); };
+
+/* 初期はタイトル表示 */
+showScreen(scrMenu);
+</script>
+</body>
+</html>
